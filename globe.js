@@ -195,6 +195,7 @@ function display(){
 const hint=$('hint'),flakesButton=$('flakes');
 let clearing=null,shake,stirAge=0;
 flakesButton.onclick=()=>{
+ flakesButton.classList.add('used');
  fall=!fall;
  flakesButton.setAttribute('aria-pressed',String(fall));
  flakesButton.title=fall?'Zastavit sněžení':'Zatřást a spustit sněžení';
@@ -253,7 +254,7 @@ stage.ondblclick=()=>magnify(zoom>1?1:1.6);
 addEventListener('keydown',e=>{
  if(e.target.tagName==='BUTTON'&&[' ','Enter'].includes(e.key))return;
  switch(e.key){
-  case 'ArrowRight':case 'ArrowLeft':stopSpin();dir=e.key==='ArrowRight'?1:-1;angle=wrap(angle+dir);dirty=true;break;
+  case 'ArrowRight':case 'ArrowLeft':hint.classList.add('hide');stopSpin();dir=e.key==='ArrowRight'?1:-1;angle=wrap(angle+dir);dirty=true;break;
   case '+':case '=':magnify(zoom*1.25);break;
   case '-':magnify(zoom/1.25);break;
   default:return;
