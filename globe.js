@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id), stage=$('stage'),orb=$('orb'),first=$('
 let snow=$('snow');
 const touch=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small=touch||innerWidth<740, saving=navigator.connection?.saveData, clamp=(x,a,b)=>Math.max(a,Math.min(x,b)),wrap=x=>(x%360+360)%360;
-let angle=0,zoom=1,fall=!reduced,dir=1,snowTime=0;
+let angle=0,zoom=1,fall=false,dir=1,snowTime=0;
 const pointers=new Map();
 let speed=0,lastMove=0,coast=null;
 const coastMs=330;
@@ -32,7 +32,7 @@ function transform(){
 function magnify(z){
  stopSpin();
  zoom=clamp(z,1,1.6);dirty=true;transform();
- $('minus').disabled=zoom<=1;$('plus').disabled=zoom>=1.6;
+
 }
 addEventListener('resize',resize);resize();
 // Every step is a separate Unreal render. Only display complete, decoded frames.
@@ -192,16 +192,22 @@ function display(){
  }
  if(!first.hidden){first.hidden=true;performance.mark('globe-frame')}
 }
-function setFall(v){fall=v;snow.hidden=!v;$('flakes').setAttribute('aria-pressed',String(v))}
-$('flakes').onclick=()=>setFall(!fall);
-$('minus').disabled=true;
-$('plus').onclick=()=>magnify(zoom*1.3);
-$('minus').onclick=()=>magnify(zoom/1.3);
-if(!document.fullscreenEnabled){$('full').hidden=true;$('full').style.display='none';$('full').previousElementSibling.hidden=true}
-$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})};
-const hint=$('hint');
-if(touch)hint.textContent='Tažením otáčej · Dvěma prsty přibližuj';
-setTimeout(()=>hint.classList.add('hide'),5800);
+const hint=$('hint'),flakesButton=$('flakes');
+let clearing=null,front=-.14,shake;
+flakesButton.onclick=()=>{
+ fall=!fall;
+ flakesButton.setAttribute('aria-pressed',String(fall));
+ flakesButton.title=fall?'Zastavit sněžení':'Zatřást a spustit sněžení';
+ clearing=fall?null:performance.now();
+ if(!fall)return;
+ front=-.14;
+ snow.hidden=false;
+ shake?.cancel();
+ if(!reduced){
+   const poses=[[0,0,0],[-1.3,-.6,-1.7],[1.5,.3,1.9],[-1.15,-.4,-1.4],[.9,.2,1.1],[-.55,0,-.7],[.3,-.1,.35],[-.1,0,-.14],[0,0,0]];
+   shake=stage.animate(poses.map(([x,y,r])=>({transform:'translate('+x+'vmin,'+y+'vmin) rotate('+r+'deg)',easing:'ease-in-out'})),540);
+ }
+};
 stage.oncontextmenu=e=>e.preventDefault();
 const metric=()=>{
  const [a,b=a]=pointers.values();
@@ -209,7 +215,7 @@ const metric=()=>{
 };
 stage.onpointerdown=e=>{
  stopSpin();lastMove=e.timeStamp;
- hint.classList.add('hide');stage.setPointerCapture(e.pointerId);
+ stage.setPointerCapture(e.pointerId);
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});dirty=true;
 };
 stage.onpointermove=e=>{
@@ -225,7 +231,8 @@ stage.onpointermove=e=>{
    lastMove=e.timeStamp;
    if(ms>100||da*speed<0)speed=0;
    speed+=(da/ms-speed)*(1-Math.exp(-ms/40));
-   angle=wrap(angle+da);if(da)dir=Math.sign(da);
+   angle=wrap(angle+da);
+   if(da){dir=Math.sign(da);hint.classList.add('hide')}
    dirty=true;
  }
 };
@@ -287,7 +294,7 @@ function makeSnow(){
  compile(gl.VERTEX_SHADER,`
  precision highp float;
  attribute vec4 seed;
- uniform float size;
+ uniform float size,clearFront;
  attribute vec2 opacity;
  varying float power,soft;
  void main(){
@@ -298,7 +305,7 @@ function makeSnow(){
     vec2 uv=vec2(.5)+vec2(x,-viewZ)*scale;
     float edge=length(uv-vec2(.5,.456));
     float mask=1.-smoothstep(.382,.394,edge);
-    mask*=opacity.y;
+    mask*=opacity.y*smoothstep(clearFront,clearFront+.18,uv.y);
     mask*=smoothstep(0.,.04,t)*(1.-smoothstep(.94,1.,t));
     float nearSide=smoothstep(.04,.44,depth);
     float roof=.316+.15*smoothstep(.08,.30,abs(uv.x-.5));
@@ -330,7 +337,7 @@ function makeSnow(){
    const loc=gl.getAttribLocation(program,name);
    gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,24,offset);
  }
- const size=gl.getUniformLocation(program,'size');
+ const size=gl.getUniformLocation(program,'size'),edge=gl.getUniformLocation(program,'clearFront');
  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
  return count=>{
    const [rx,ry]=bankAxes(),angle=shown*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
@@ -345,7 +352,7 @@ function makeSnow(){
      data[j++]=x;data[j++]=y;data[j++]=z;data[j++]=sizeSeed;data[j++]=t;data[j++]=fade;
    }
    gl.viewport(0,0,snow.width,snow.height);gl.clear(gl.COLOR_BUFFER_BIT);
-   gl.uniform1f(size,snow.width);
+   gl.uniform1f(size,snow.width);gl.uniform1f(edge,front);
    gl.bufferSubData(gl.ARRAY_BUFFER,0,data.subarray(0,j));
    gl.drawArrays(gl.POINTS,0,j/6);
  }
@@ -363,6 +370,7 @@ function fallbackSnow(){
       const scale=.37646/(1-(.965926*y+.258819*(z+.105))/3.46);
       const u=.5+x*scale,v=.5-(.965926*(z+.105)-.258819*y)*scale;
       if(v>.34 && y<.22)continue;
+      g.globalAlpha=clamp((v-front)/.18,0,1);
       if(snowClearance(x,y,z,rx,ry)>0)g.fillRect(u,v,.001+c*.0018,.001+c*.0018);
    }
    g.restore();
@@ -386,14 +394,19 @@ function loop(now){
    if(t===1)stopSpin();
  }
  display();
- if(fall){
+ if(clearing!==null){
+   const progress=clamp((now-clearing)/1700,0,1);
+   front=-.14+progress;
+   if(progress===1){clearing=null;snow.hidden=true}
+ }
+ if(fall||clearing!==null){
    snowTime+=dt;paintSnow(count);
    slow=clamp(slow+(dt>.037?2:-1),0,100);
    if(slow>55&&count>2600){count=Math.floor(count*.78);slow=0}
  }
  requestAnimationFrame(loop)
 }
-setFall(!reduced);
+
 requestAnimationFrame(loop);
 
 
