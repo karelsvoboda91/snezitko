@@ -28,18 +28,18 @@ button[aria-pressed=true]{color:#ffda90;border-color:#ffda90;box-shadow:0 0 24px
 button:focus-visible{outline:2px solid #ffda90;outline-offset:4px}
 @media(hover:hover){button:hover{background:#1b2b42}}
 svg{stroke:currentColor;fill:none;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;width:42px;height:42px}
-#hint{position:fixed;bottom:max(38px,env(safe-area-inset-bottom));left:3.1vw;display:flex;align-items:center;gap:9px;font-size:13px;color:#e0e6f0;text-shadow:0 1px 5px #000;pointer-events:none;transition:opacity .5s}
-#hint span{color:#e5bc7e;font-size:24px}
+#hint{position:absolute;left:26%;top:90.8%;width:48%;height:auto;mask-image:none;color:#edc783;stroke-width:2.6;filter:drop-shadow(0 1px 3px #000);transition:opacity .5s}
 #hint.hide{opacity:0}
 @media(max-aspect-ratio:13/10){
  header{left:0;width:100%;text-align:center;top:max(5dvh,env(safe-area-inset-top))}
  small{justify-content:center}h1{font-size:clamp(23px,6.6vw,34px)}
  #orb{width:min(112vw,76dvh)}
- #hint{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 77px);left:0;width:100%;justify-content:center}
+
  nav{bottom:max(14px,env(safe-area-inset-bottom));right:50%;transform:translateX(50%)}
 }
+@media(max-height:625px) and (orientation:portrait){nav{right:12px;transform:none}}
 @media(max-height:560px) and (orientation:landscape){
- header{top:12px;left:12px} h1{font-size:16px} small{display:none} #hint{bottom:12px;left:12px;font-size:11px;max-width:125px}
+ header{top:12px;left:12px} h1{font-size:16px} small{display:none}
  nav{right:max(10px,env(safe-area-inset-right));bottom:12px;transform:none}
  button{width:62px;height:62px}
  #orb{width:98dvh}
@@ -49,10 +49,13 @@ svg{stroke:currentColor;fill:none;stroke-width:1.35;stroke-linecap:round;stroke-
 <body>
 <canvas id="night"></canvas>
 <main id="stage" tabindex="0" aria-label="Sněžítko se zámkem. Šipkami otáčej, plus a minus mění přiblížení.">
-<div id="orb"><img id="first" elementtiming="castle-poster" fetchpriority="high" src="mobile/000.webp?v=1920b" alt="Zasněžený zámek v Náměšti nad Oslavou pod zlatou kometou"><canvas id="castle"></canvas><canvas id="snow" hidden></canvas></div>
+<div id="orb"><img id="first" elementtiming="castle-poster" fetchpriority="high" src="mobile/000.webp?v=1920b" alt="Zasněžený zámek v Náměšti nad Oslavou pod zlatou kometou"><canvas id="castle"></canvas><canvas id="snow" hidden></canvas>
+<svg id="hint" aria-hidden="true" viewBox="0 0 480 60">
+ <path d="M12 12 C133 56 347 56 468 12 M26 32 L12 12 36 6 M444 6 L468 12 454 32"/>
+</svg></div>
 </main>
 <header><small>Vánoční sněžítko</small><h1>Náměšť nad Oslavou</h1></header>
-<div id="hint"><span aria-hidden="true">↔</span> Tažením otočíš sněžítko</div>
+
 <nav aria-label="Ovládání sněžítka">
 <button id="flakes" aria-label="Sněžení" title="Zatřást a spustit sněžení" aria-pressed="false"><svg viewBox="0 0 24 24"><g id="arm"><path d="M12 1v22M9 4l3 3 3-3M9 20l3-3 3 3"/></g><use href="#arm" transform="rotate(60 12 12)"/><use href="#arm" transform="rotate(120 12 12)"/></svg></button>
 </nav>
