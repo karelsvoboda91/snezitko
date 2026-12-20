@@ -193,19 +193,20 @@ function display(){
  if(!first.hidden){first.hidden=true;performance.mark('globe-frame')}
 }
 const hint=$('hint'),flakesButton=$('flakes');
-let clearing=null,front=-.14,shake;
+let clearing=null,shake,stirAge=0;
 flakesButton.onclick=()=>{
  fall=!fall;
  flakesButton.setAttribute('aria-pressed',String(fall));
  flakesButton.title=fall?'Zastavit sněžení':'Zatřást a spustit sněžení';
- clearing=fall?null:performance.now();
+ clearing=fall?null:0;
  if(!fall)return;
- front=-.14;
+ stirAge=0;
+ tossSnow();
  snow.hidden=false;
  shake?.cancel();
  if(!reduced){
-   const poses=[[0,0,0],[-1.3,-.6,-1.7],[1.5,.3,1.9],[-1.15,-.4,-1.4],[.9,.2,1.1],[-.55,0,-.7],[.3,-.1,.35],[-.1,0,-.14],[0,0,0]];
-   shake=stage.animate(poses.map(([x,y,r])=>({transform:'translate('+x+'vmin,'+y+'vmin) rotate('+r+'deg)',easing:'ease-in-out'})),540);
+   const poses=[[0,0,0],[-1.9,-1,-2.7],[2.5,.7,3.3],[-2.2,-1.3,-3],[1.8,.7,2.4],[-1.25,-.6,-1.65],[.74,.35,1],[-.4,-.14,-.5],[.16,0,.2],[0,0,0]];
+   shake=stage.animate(poses.map(([x,y,r])=>({transform:'translate('+x+'vmin,'+y+'vmin) rotate('+r+'deg)',easing:'ease-in-out'})),680);
  }
 };
 stage.oncontextmenu=e=>e.preventDefault();
@@ -281,6 +282,76 @@ function snowClearance(x,y,z,rx,ry){
  }
  return clamp((gap-.008)/.035,0,1);
 }
+// Position and velocity stay in model coordinates as the camera moves.
+// Each flake stores x,y,z, vx,vy,vz, size, phase and opacity.
+const stride=9,particles=new Float32Array(stride*10000),data=new Float32Array(6*10000);
+function floorAt(x,y){
+ const u=clamp(Math.floor((x+1)*bankSize/2),0,bankSize-1);
+ const v=clamp(Math.floor((y+1)*bankSize/2),0,bankSize-1);
+ return bankHeight[v*bankSize+u]*.005-.49;
+}
+function spawn(i,launch){
+ const f=particles,r=Math.sqrt(Math.random())*.956,a=Math.random()*2*Math.PI;
+ const x=r*Math.cos(a),y=r*Math.sin(a),top=Math.sqrt(.98-r*r);
+ const bottom=Math.max(-top,floorAt(x,y)),span=top-bottom;
+ f[i]=x;f[i+1]=y;
+ f[i+2]=launch?bottom+span*(.02+.32*Math.random()):top-.002;
+ f[i+3]=0;f[i+4]=0;f[i+5]=0;
+ f[i+6]=Math.random();f[i+7]=Math.random()*6.283185;f[i+8]=0;
+}
+function tossSnow(){
+ const f=particles;
+ for(let i=0;i<count*stride;i+=stride){
+   if(f[i+8]<=0)spawn(i,true);
+   const kick=reduced ? .12 : 1;
+   f[i+3]=kick*(Math.random()-.5)*.8;
+   f[i+4]=kick*(Math.random()-.5)*.8;
+   f[i+5]=(.18+2.55*Math.random()**1.25)*(reduced ? .5 : 1);
+ }
+}
+function simulateSnow(dt){
+ const f=particles,[rx,ry]=bankAxes();
+ const swirl=reduced?0:Math.exp(-stirAge*.88);
+ const settle=fall?0:1-Math.exp(-clearing*1.35);
+ const drag=1-Math.exp(-2.25*dt),turn=1-Math.exp(-4*dt);
+ let j=0,alive=0;
+ for(let i=0;i<count*stride;i+=stride){
+   if(f[i+8]<0)continue;
+   let x=f[i],y=f[i+1],z=f[i+2];
+   const size=f[i+6],phase=f[i+7],wave=snowTime*(.9+.65*size)+phase;
+   const flutter=Math.sin(wave),sway=Math.cos(.73*wave);
+   // A rotating current breaks into smaller eddies as the water slows.
+   const spin=swirl*(1.9+.5*flutter+.65*z);
+   const vx=.017*flutter-spin*y+swirl*.42*Math.sin(5*z+2*y+wave);
+   const vy=.016*sway+spin*x+swirl*.42*Math.cos(4*x-3*z+wave);
+   const vz=swirl*.52*Math.sin(5*y+3*x+wave)-(.032+.034*size)*(1+settle*2.9);
+   f[i+3]+=(vx-f[i+3])*turn;f[i+4]+=(vy-f[i+4])*turn;
+   f[i+5]+=(vz-f[i+5])*drag;
+   x+=f[i+3]*dt;y+=f[i+4]*dt;z+=f[i+5]*dt;
+   // Dampen the outward component at the glass, preserving tangential flow.
+   const r2=x*x+y*y+z*z;
+   if(r2>.98){
+     const k=Math.sqrt(.98/r2);x*=k;y*=k;z*=k;
+     const impact=1.2*Math.max(0,x*f[i+3]+y*f[i+4]+z*f[i+5])/.98;
+     f[i+3]-=impact*x;f[i+4]-=impact*y;f[i+5]-=impact*z;
+   }
+   const gap=z-floorAt(x,y);
+   if(gap<=0){
+     if(fall)spawn(i,false);else f[i+8]=-1;
+     continue;
+   }
+   alive++;
+   f[i]=x;f[i+1]=y;f[i+2]=z;
+   f[i+8]=Math.min(1,f[i+8]+dt*3.4);
+   const u=rx*x+ry*y,v=-ry*x+rx*y;
+   const fade=snowClearance(u,v,z,rx,ry)*Math.min(1,gap/.032);
+   if(!fade)continue;
+   data[j++]=u;data[j++]=v;data[j++]=z;data[j++]=size;
+   data[j++]=f[i+8];data[j++]=fade;
+ }
+ if(!fall&&!alive){clearing=null;snow.hidden=true}
+ return j;
+}
 function makeSnow(){
  if(!window.WebGLRenderingContext)return fallbackSnow();
  const gl=snow.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true,powerPreference:'low-power'});
@@ -294,7 +365,7 @@ function makeSnow(){
  compile(gl.VERTEX_SHADER,`
  precision highp float;
  attribute vec4 seed;
- uniform float size,clearFront;
+ uniform float size;
  attribute vec2 opacity;
  varying float power,soft;
  void main(){
@@ -305,8 +376,7 @@ function makeSnow(){
     vec2 uv=vec2(.5)+vec2(x,-viewZ)*scale;
     float edge=length(uv-vec2(.5,.456));
     float mask=1.-smoothstep(.382,.394,edge);
-    mask*=opacity.y*smoothstep(clearFront,clearFront+.18,uv.y);
-    mask*=smoothstep(0.,.04,t)*(1.-smoothstep(.94,1.,t));
+    mask*=opacity.y*t;
     float nearSide=smoothstep(.04,.44,depth);
     float roof=.316+.15*smoothstep(.08,.30,abs(uv.x-.5));
     mask*=mix(1.-smoothstep(roof-.06,roof,uv.y),1.,nearSide);
@@ -327,51 +397,32 @@ function makeSnow(){
  gl.linkProgram(program);
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
- const data=new Float32Array(6*10000),flakes=new Float32Array(6*10000);
- for(let i=0;i<flakes.length;i+=6){
-   const a=Math.random()*2*Math.PI,r=Math.sqrt(Math.random())*.975,h=Math.sqrt(1-r*r);
-   flakes.set([Math.cos(a)*r,Math.sin(a)*r,h,h+Math.min(.44,h),Math.random(),Math.random()],i);
- }
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,data.byteLength,gl.DYNAMIC_DRAW);
  for(const [name,n,offset] of [['seed',4,0],['opacity',2,16]]){
    const loc=gl.getAttribLocation(program,name);
    gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,24,offset);
  }
- const size=gl.getUniformLocation(program,'size'),edge=gl.getUniformLocation(program,'clearFront');
+ const size=gl.getUniformLocation(program,'size');
  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
- return count=>{
-   const [rx,ry]=bankAxes(),angle=shown*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
-   let j=0;
-   for(let i=0;i<count*6;i+=6){
-     const phase=flakes[i+4],sizeSeed=flakes[i+5],span=flakes[i+3];
-     const t=(phase+snowTime*(.016+.012*sizeSeed)/span)%1,z=flakes[i+2]-t*span;
-     const w=Math.sin(snowTime*.67+phase*90)*.012;
-     const x=cs*flakes[i]-sn*flakes[i+1]+w,y=sn*flakes[i]+cs*flakes[i+1]+w*.57;
-     const fade=snowClearance(x,y,z,rx,ry);
-     if(!fade)continue;
-     data[j++]=x;data[j++]=y;data[j++]=z;data[j++]=sizeSeed;data[j++]=t;data[j++]=fade;
-   }
+ return j=>{
    gl.viewport(0,0,snow.width,snow.height);gl.clear(gl.COLOR_BUFFER_BIT);
-   gl.uniform1f(size,snow.width);gl.uniform1f(edge,front);
+   gl.uniform1f(size,snow.width);
    gl.bufferSubData(gl.ARRAY_BUFFER,0,data.subarray(0,j));
    gl.drawArrays(gl.POINTS,0,j/6);
  }
 }
 function fallbackSnow(){
- const g=snow.getContext('2d'),points=Array.from({length:1550},()=>[Math.random(),Math.random(),Math.random()]);
- return ()=>{
+ const g=snow.getContext('2d');
+ return j=>{
    const s=snow.width;g.clearRect(0,0,s,s);g.save();g.scale(s,s);g.beginPath();g.arc(.5,.456,.39,0,Math.PI*2);g.clip();
    g.fillStyle='#f8fcff99';
-   const [rx,ry]=bankAxes(),angle=shown*Math.PI/180;
-   for(const [a,b,c] of points){
-      const theta=a*2*Math.PI+angle,r=Math.sqrt(b)*.975,top=Math.sqrt(1-r*r);
-      const x=Math.cos(theta)*r,y=Math.sin(theta)*r,span=top+Math.min(.44,top);
-      const z=top-((c+snowTime*(.016+.012*a)/span)%1)*span;
+   for(let i=0;i<j;i+=6){
+      const x=data[i],y=data[i+1],z=data[i+2],w=.0015+data[i+3]*.002;
       const scale=.37646/(1-(.965926*y+.258819*(z+.105))/3.46);
       const u=.5+x*scale,v=.5-(.965926*(z+.105)-.258819*y)*scale;
       if(v>.34 && y<.22)continue;
-      g.globalAlpha=clamp((v-front)/.18,0,1);
-      if(snowClearance(x,y,z,rx,ry)>0)g.fillRect(u,v,.001+c*.0018,.001+c*.0018);
+      g.globalAlpha=data[i+4]*data[i+5];
+      g.fillRect(u,v,w,w);
    }
    g.restore();
  }
@@ -394,15 +445,12 @@ function loop(now){
    if(t===1)stopSpin();
  }
  display();
- if(clearing!==null){
-   const progress=clamp((now-clearing)/1700,0,1);
-   front=-.14+progress;
-   if(progress===1){clearing=null;snow.hidden=true}
- }
  if(fall||clearing!==null){
-   snowTime+=dt;paintSnow(count);
+   if(!fall)clearing+=dt;
+   stirAge+=dt;snowTime+=dt;
+   paintSnow(simulateSnow(dt));
    slow=clamp(slow+(dt>.037?2:-1),0,100);
-   if(slow>55&&count>2600){count=Math.floor(count*.78);slow=0}
+   if(fall&&slow>55&&count>2600){count=Math.floor(count*.78);slow=0}
  }
  requestAnimationFrame(loop)
 }
