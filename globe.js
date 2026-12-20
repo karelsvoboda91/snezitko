@@ -383,7 +383,7 @@ function makeSnow(){
     mask*=mix(1.-smoothstep(roof-.06,roof,uv.y),1.,nearSide);
     soft=smoothstep(.24,1.,abs(depth));
     power=mask*(.46+.47*seed.w)*(1.-.53*soft);
-    gl_PointSize=clamp(size*(.00185+.00225*seed.w)*(1.+1.03*soft),1.25,10.);
+    gl_PointSize=1.10*clamp(size*(.00185+.00225*seed.w)*(1.+1.03*soft),1.25,10.);
     gl_Position=vec4(uv.x*2.-1.,1.-uv.y*2.,0.,1.);
  }`);
  compile(gl.FRAGMENT_SHADER,`
@@ -418,7 +418,7 @@ function fallbackSnow(){
    const s=snow.width;g.clearRect(0,0,s,s);g.save();g.scale(s,s);g.beginPath();g.arc(.5,.456,.39,0,Math.PI*2);g.clip();
    g.fillStyle='#f8fcff99';
    for(let i=0;i<j;i+=6){
-      const x=data[i],y=data[i+1],z=data[i+2],w=.0015+data[i+3]*.002;
+      const x=data[i],y=data[i+1],z=data[i+2],w=1.10*(.0015+data[i+3]*.002);
       const scale=.37646/(1-(.965926*y+.258819*(z+.105))/3.46);
       const u=.5+x*scale,v=.5-(.965926*(z+.105)-.258819*y)*scale;
       if(v>.34 && y<.22)continue;
