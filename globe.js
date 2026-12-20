@@ -42,7 +42,7 @@ const stepOf=a=>Math.round(wrap(a))%360;
 const distance=(a,b)=>Math.abs(wrap(a-b+180)-180);
 function path(folder,step){
  const n=wrap(step);
- return folder+'/'+String(n).padStart(3,'0')+'.webp?v=1920b';
+ return folder+'/'+String(n).padStart(3,'0')+'.webp?v=betlem1';
 }
 function fetchFrame(folder,i){
  const n=wrap(i),key=path(folder,n);
@@ -76,12 +76,12 @@ const packs=new Map(),previews=new Map(),decoding=new Set();
 const local=location.protocol==='file:';
 let starter=new Image();
 starter.onload=()=>{dirty=true};
-starter.src='spin/0.webp';
+starter.src='spin/0.webp?v=betlem1';
 async function preloadOrbit(){
  if(local)return; // file: blocks fetch; use neighbouring local images directly.
  for(const k of [0,3,1,4,2,5,6,9,7,10,8,11]){
    try{
-     const response=await fetch('spin/'+spinSize+'-'+k+'.bin',{priority:'low'});
+     const response=await fetch('spin/'+spinSize+'-'+k+'.bin?v=betlem1',{priority:'low'});
      if(!response.ok)throw Error(response.status);
      const bytes=await response.arrayBuffer(),view=new DataView(bytes);
      let offset=0;
