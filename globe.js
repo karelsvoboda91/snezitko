@@ -9,7 +9,7 @@ let speed=0,lastMove=0,coast=null;
 const coastMs=330;
 function stopSpin(){
  speed=0;
- if(coast){coast=null;angle=stepOf(angle)/2;dirty=true}
+ if(coast){coast=null;finishTurn();dirty=true}
 }
 function resize(){
  const c=$('night'),d=Math.min(devicePixelRatio,2),g=c.getContext('2d');
@@ -38,14 +38,14 @@ addEventListener('resize',resize);resize();
 // Every step is a separate Unreal render. Only display complete, decoded frames.
 const cache=new Map(),pending=new Set(),failed=new Set();
 let shown=0,stamp='',dirty=true;
-const stepOf=a=>Math.round(wrap(a)*2)%720;
-const distance=(a,b)=>Math.abs((a-b+1080)%720-360);
+const stepOf=a=>Math.round(wrap(a))%360;
+const distance=(a,b)=>Math.abs(wrap(a-b+180)-180);
 function path(folder,step){
- const n=(step+720)%720;
- return folder+'/'+String(n>>1).padStart(3,'0')+(n%2?'h':'')+'.webp?v=1920b';
+ const n=wrap(step);
+ return folder+'/'+String(n).padStart(3,'0')+'.webp?v=1920b';
 }
 function fetchFrame(folder,i){
- const n=(i+720)%720,key=path(folder,n);
+ const n=wrap(i),key=path(folder,n);
  if(cache.has(key)||pending.has(key)||failed.has(key)||pending.size>=4)return;
  pending.add(key);
  const im=new Image();im.decoding='async';
@@ -79,7 +79,7 @@ starter.onload=()=>{dirty=true};
 starter.src='spin/0.webp';
 async function preloadOrbit(){
  if(local)return; // file: blocks fetch; use neighbouring local images directly.
- for(const k of [0,3,1,4,2,5]){
+ for(const k of [0,3,1,4,2,5,6,9,7,10,8,11]){
    try{
      const response=await fetch('spin/'+spinSize+'-'+k+'.bin',{priority:'low'});
      if(!response.ok)throw Error(response.status);
@@ -89,7 +89,7 @@ async function preloadOrbit(){
        if(view.getUint32(offset)!==0x52494646)throw Error('RIFF');
        const length=view.getUint32(offset+4,true)+8;
        if(offset+length>bytes.byteLength)throw Error('WebP');
-       packs.set(24*j+4*k,new Uint8Array(bytes,offset,length));
+       packs.set(12*j+2*(k%6)+Math.floor(k/6),new Uint8Array(bytes,offset,length));
        offset+=length;
      }
      dirty=true;
@@ -131,17 +131,20 @@ async function decodePreview(n){
 const badLocal=new Set();
 function prepareSpin(i){
  if(!local&&!packs.size)return;
- const candidates=[];
- for(let n=0;n<720;n+=4){
+ let found=0;
+ // Walk outwards from the target, favouring the current direction.
+ for(let j=0;j<360&&found<limit&&decoding.size<2;j++){
+   const n=wrap(i+dir*(j%2?(j+1)/2:-j/2));
    if(local?badLocal.has(n):!packs.has(n))continue;
-   const delta=((n-i+1080)%720)-360;
-   candidates.push({n,score:Math.abs(delta)+(delta*dir<0?1:0)});
- }
- candidates.sort((a,b)=>a.score-b.score);
- for(const {n} of candidates.slice(0,limit)){
-   if(decoding.size>=2)break;
+   found++;
    if(!previews.has(n)&&!decoding.has(n))decodePreview(n);
  }
+}
+// If a slow connection still lacks the final degree, sharpen the visible
+// preview rather than advancing to an unseen angle when the download ends.
+function finishTurn(){
+ const target=stepOf(angle);
+ angle=(!local&&!packs.has(target)&&stamp&&distance(target,shown)<=6)?shown:target;
 }
 let settle=0,waiting=false,lastTarget=-1;
 function display(){
@@ -171,20 +174,20 @@ function display(){
    let best,delta=distance(i,shown);
    for(const [n,im] of previews){
      const d=distance(i,n);
-     if(d<delta||(d===delta&&stamp==='starter')){best={n,im};delta=d}
+     if(d<delta||(n===shown&&stamp==='starter')){best={n,im};delta=d}
    }
    if(!best){
      if(!starter?.naturalWidth)return;
-     const j=Math.round(i/24)%30;
-     if(distance(i,j*24)>=delta)return;
-     shown=j*24;stamp='starter';
+     const j=Math.round(i/12)%30;
+     if(distance(i,j*12)>=delta)return;
+     shown=j*12;stamp='starter';
      if(castle.width!==300)castle.width=castle.height=300;
      ctx.drawImage(starter,j%6*300,Math.floor(j/6)*300,300,300,0,0,300,300);
    }else{
      shown=best.n;stamp='spin/'+shown;
      if(castle.width!==spinSize)castle.width=castle.height=spinSize;
      ctx.drawImage(best.im,0,0,spinSize,spinSize);
-     if(packs.size===180||local)starter=null;
+     if(packs.size===360||local)starter=null;
    }
  }
  if(!first.hidden){first.hidden=true;performance.mark('globe-frame')}
@@ -232,7 +235,7 @@ stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=e=>{
  if(!pointers.size){
    if(e.type==='pointerup'&&!reduced&&Math.abs(drift)>=.5){
      coast={start:performance.now(),from:angle,drift};
-   }else angle=stepOf(angle)/2;
+   }else finishTurn();
  }
  speed=0;lastMove=e.timeStamp;
  dirty=true;
@@ -242,7 +245,7 @@ stage.ondblclick=()=>magnify(zoom>1?1:1.6);
 addEventListener('keydown',e=>{
  if(e.target.tagName==='BUTTON'&&[' ','Enter'].includes(e.key))return;
  switch(e.key){
-  case 'ArrowRight':case 'ArrowLeft':stopSpin();dir=e.key==='ArrowRight'?1:-1;angle=wrap(angle+dir*.5);dirty=true;break;
+  case 'ArrowRight':case 'ArrowLeft':stopSpin();dir=e.key==='ArrowRight'?1:-1;angle=wrap(angle+dir);dirty=true;break;
   case '+':case '=':magnify(zoom*1.25);break;
   case '-':magnify(zoom/1.25);break;
   default:return;
@@ -252,7 +255,7 @@ addEventListener('keydown',e=>{
 // The UE camera starts at (9100,11600) looking towards (700,-100).
 // Use the decoded frame's angle even if rendering lags behind the pointer.
 function bankAxes(){
- const a=Math.atan2(-84,117)-shown*Math.PI/360;
+ const a=Math.atan2(-84,117)-shown*Math.PI/180;
  return [Math.cos(a),Math.sin(a)];
 }
 // Signed clearance along the segment from a flake to the camera. All
@@ -330,7 +333,7 @@ function makeSnow(){
  const size=gl.getUniformLocation(program,'size');
  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
  return count=>{
-   const [rx,ry]=bankAxes(),angle=shown*Math.PI/360,cs=Math.cos(angle),sn=Math.sin(angle);
+   const [rx,ry]=bankAxes(),angle=shown*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
    let j=0;
    for(let i=0;i<count*6;i+=6){
      const phase=flakes[i+4],sizeSeed=flakes[i+5],span=flakes[i+3];
@@ -352,7 +355,7 @@ function fallbackSnow(){
  return ()=>{
    const s=snow.width;g.clearRect(0,0,s,s);g.save();g.scale(s,s);g.beginPath();g.arc(.5,.456,.39,0,Math.PI*2);g.clip();
    g.fillStyle='#f8fcff99';
-   const [rx,ry]=bankAxes(),angle=shown*Math.PI/360;
+   const [rx,ry]=bankAxes(),angle=shown*Math.PI/180;
    for(const [a,b,c] of points){
       const theta=a*2*Math.PI+angle,r=Math.sqrt(b)*.975,top=Math.sqrt(1-r*r);
       const x=Math.cos(theta)*r,y=Math.sin(theta)*r,span=top+Math.min(.44,top);
