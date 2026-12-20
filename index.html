@@ -9,21 +9,22 @@
 <link rel="preload" href="spin/0.webp" as="image">
 <style>
 *{box-sizing:border-box}
+:root{--control:clamp(44px,14vh,72px);--bottom:max(clamp(8px,2vh,20px),env(safe-area-inset-bottom));--reserve:calc(var(--control) + var(--bottom) + 10px)}
 body{background:#020409;color:#fff4db;overflow:hidden;margin:0;font:14px system-ui,sans-serif;user-select:none;-webkit-user-select:none}
 #night,main{position:fixed;inset:0;width:100%;height:100%}
 #night{background:radial-gradient(ellipse at 50% 45%,#03050a 0%,#020308 48%,#010205 75%);pointer-events:none}
 main{display:grid;grid-template:100% / 100%;place-items:center;touch-action:none;cursor:grab;overflow:hidden;outline:none}
 main:active{cursor:grabbing}
-#orb{position:relative;width:min(108vw,91vh);width:min(108vw,91dvh);aspect-ratio:1;pointer-events:none;transform-origin:center;}
+#orb{position:relative;width:min(112vw,calc(100vh - 2 * var(--reserve)));width:min(112vw,91dvh,calc((50dvh - var(--reserve)) / .468));aspect-ratio:1;pointer-events:none;transform-origin:center;}
 #orb:before{content:'';position:absolute;inset:92% 14% 0;background:radial-gradient(ellipse,#000 5%,transparent 70%)}
 #orb>*{position:absolute;inset:0;width:100%;height:100%;mask-image:radial-gradient(ellipse 49.8% 49.8% at 50% 50%,black 88%,transparent 100%)}
-header{position:fixed;top:max(26px,env(safe-area-inset-top));left:3.1vw;pointer-events:none;text-shadow:0 2px 12px #000}
+header{position:fixed;top:max(clamp(10px,3vh,26px),env(safe-area-inset-top));left:max(clamp(12px,3.1vw,48px),env(safe-area-inset-left));text-align:left;pointer-events:none;text-shadow:0 2px 12px #000}
 small{display:flex;align-items:center;gap:10px;font:500 10px system-ui;text-transform:uppercase;letter-spacing:.28em;color:#e5bc7e}
 small:before,small:after{content:'';width:25px;height:1px;background:linear-gradient(90deg,transparent,#e5bc7e)}
 small:after{transform:rotate(180deg)}
 h1{font:normal clamp(23px,2.4vw,36px)/1.1 Georgia,serif;letter-spacing:-.02em;margin:10px 0}
-nav{position:fixed;right:3.1vw;bottom:max(24px,env(safe-area-inset-bottom))}
-button{display:grid;place-items:center;width:72px;height:72px;border:1px solid #e8c99977;border-radius:50%;background:#0b1525e8;color:#e3efff;box-shadow:0 6px 26px #0007,inset 0 0 16px #a5ceff13;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color .25s,box-shadow .25s}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--bottom)}
+button{display:grid;place-items:center;width:var(--control);height:var(--control);border:1px solid #e8c99977;border-radius:50%;background:#0b1525e8;color:#e3efff;box-shadow:0 6px 26px #0007,inset 0 0 16px #a5ceff13;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color .25s,box-shadow .25s}
 button[aria-pressed=true]{color:#ffda90;border-color:#ffda90;box-shadow:0 0 24px #ffc16a3b,inset 0 0 20px #ffc16a26}
 button:focus-visible{outline:2px solid #ffda90;outline-offset:4px}
 @media(hover:hover){button:hover{background:#1b2b42}}
@@ -31,18 +32,13 @@ svg{stroke:currentColor;fill:none;stroke-width:1.35;stroke-linecap:round;stroke-
 #hint{position:absolute;left:26%;top:90.8%;width:48%;height:auto;mask-image:none;color:#edc783;stroke-width:2.6;filter:drop-shadow(0 1px 3px #000);transition:opacity .5s}
 #hint.hide{opacity:0}
 @media(max-aspect-ratio:13/10){
- header{left:0;width:100%;text-align:center;top:max(5dvh,env(safe-area-inset-top))}
- small{justify-content:center}h1{font-size:clamp(23px,6.6vw,34px)}
- #orb{width:min(112vw,76dvh)}
-
- nav{bottom:max(14px,env(safe-area-inset-bottom));right:50%;transform:translateX(50%)}
+ h1{font-size:clamp(20px,6.6vw,34px)}
 }
-@media(max-height:625px) and (orientation:portrait){nav{right:12px;transform:none}}
-@media(max-height:560px) and (orientation:landscape){
- header{top:12px;left:12px} h1{font-size:16px} small{display:none}
- nav{right:max(10px,env(safe-area-inset-right));bottom:12px;transform:none}
- button{width:62px;height:62px}
- #orb{width:98dvh}
+@media(max-height:560px),(max-width:340px){
+ h1{font-size:clamp(15px,4.6vmin,22px);margin:5px 0}
+ small{font-size:8px;gap:6px;letter-spacing:.18em}
+ small:before,small:after{width:16px}
+ #flakes svg{width:min(42px,9vh);height:min(42px,9vh)}
 }
 </style>
 </head>
