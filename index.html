@@ -33,14 +33,14 @@ svg{stroke:currentColor;fill:none;stroke-width:1.35;stroke-linecap:round;stroke-
 #hint.hide{opacity:0}
 @media(prefers-reduced-motion:no-preference){
  #hint:not(.hide){animation:arcGlow 3.6s ease-in-out .35s infinite;transform-origin:center}
- #flakes:not(.used){animation:flakeGlow 3.6s ease-in-out 1.65s infinite}
+ #flakes:not(.used){animation:flakeGlow 1.8s cubic-bezier(.37,0,.63,1) infinite alternate}
  @keyframes arcGlow{
   0%,65%,100%{transform:scale(1);color:#edc783;filter:drop-shadow(0 1px 3px #000)}
   30%{transform:scale(1.055);color:#fff1bf;filter:drop-shadow(0 0 5px #ffbd54)}
  }
  @keyframes flakeGlow{
-  0%,65%,100%{transform:scale(1)}
-  30%{transform:scale(1.07);color:#ffe3a2;border-color:#ffda90;box-shadow:0 0 0 5px #ffc16a14,0 0 22px #ffc16a65,inset 0 0 18px #ffca7436}
+  from{transform:scale(1);color:#e3efff;border-color:#e8c99977;box-shadow:0 0 0 0 #ffc16a00,0 5px 20px #0006,inset 0 0 16px #a5ceff13}
+  to{transform:scale(1.07);color:#ffe3a2;border-color:#ffda90;box-shadow:0 0 0 5px #ffc16a14,0 0 22px #ffc16a65,inset 0 0 18px #ffca7436}
  }
 }
 @media(max-aspect-ratio:13/10){
