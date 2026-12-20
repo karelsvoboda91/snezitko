@@ -56,7 +56,7 @@ function fetchFrame(folder,i){
     if(!im.naturalWidth){failed.add(key);return}
     cache.set(key,{im,n,folder});
     // A decoded 1920px frame takes about 14 MiB. Keep the current view and its neighbours.
-    if(cache.size>(small?6:8)){
+    if(cache.size>(small?2:3)){
        const target=stepOf(angle);
        let far=-1,drop;
        for(const [k,item] of cache){
@@ -68,21 +68,81 @@ function fetchFrame(folder,i){
  };
  im.src=key;
 }
-// Six interleaved atlases. The first already covers the full orbit.
-const previews=[];
+// Keep the full turn compressed. Decode only a moving window, nearest first.
+const weak=small&&(saving||navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4||
+                    (!navigator.deviceMemory&&!navigator.hardwareConcurrency));
+const spinSize=weak?600:840,limit=weak?5:9;
+const packs=new Map(),previews=new Map(),decoding=new Set();
+const local=location.protocol==='file:';
+let starter=new Image();
+starter.onload=()=>{dirty=true};
+starter.src='spin/0.webp';
 async function preloadOrbit(){
+ if(local)return; // file: blocks fetch; use neighbouring local images directly.
  for(const k of [0,3,1,4,2,5]){
-   const sheet=new Image();
-   sheet.src='spin/'+k+'.webp';
    try{
-     await sheet.decode();
-     const im=window.createImageBitmap ? await createImageBitmap(sheet).catch(()=>sheet) : sheet;
-     for(let j=0;j<30;j++)previews.push({im,n:24*j+4*k,x:j%6*300,y:Math.floor(j/6)*300});
+     const response=await fetch('spin/'+spinSize+'-'+k+'.bin',{priority:'low'});
+     if(!response.ok)throw Error(response.status);
+     const bytes=await response.arrayBuffer(),view=new DataView(bytes);
+     let offset=0;
+     for(let j=0;j<30;j++){
+       if(view.getUint32(offset)!==0x52494646)throw Error('RIFF');
+       const length=view.getUint32(offset+4,true)+8;
+       if(offset+length>bytes.byteLength)throw Error('WebP');
+       packs.set(24*j+4*k,new Uint8Array(bytes,offset,length));
+       offset+=length;
+     }
      dirty=true;
-   }catch{continue}
+   }catch(error){console.warn('Preview bundle',k,error)}
  }
 }
 preloadOrbit();
+async function decodePreview(n){
+ decoding.add(n);
+ let im,url;
+ try{
+   if(local){
+     im=new Image();im.src=path('mobile',n);await im.decode();
+   }else{
+     const blob=new Blob([packs.get(n)],{type:'image/webp'});
+     if(window.createImageBitmap)im=await createImageBitmap(blob);
+     else{
+       im=new Image();url=URL.createObjectURL(blob);im.src=url;await im.decode();
+     }
+   }
+   previews.set(n,im);
+   if(previews.size>limit){
+     const target=stepOf(angle);
+     let far=-1,drop;
+     for(const id of previews.keys()){
+       const d=distance(id,target);
+       if(id!==n&&d>far){far=d;drop=id}
+     }
+     previews.get(drop).close?.();previews.delete(drop);
+   }
+ }catch{
+   packs.delete(n);
+   if(local)badLocal.add(n);
+ }finally{
+   if(url)URL.revokeObjectURL(url);
+   decoding.delete(n);dirty=true;
+ }
+}
+const badLocal=new Set();
+function prepareSpin(i){
+ if(!local&&!packs.size)return;
+ const candidates=[];
+ for(let n=0;n<720;n+=4){
+   if(local?badLocal.has(n):!packs.has(n))continue;
+   const delta=((n-i+1080)%720)-360;
+   candidates.push({n,score:Math.abs(delta)+(delta*dir<0?1:0)});
+ }
+ candidates.sort((a,b)=>a.score-b.score);
+ for(const {n} of candidates.slice(0,limit)){
+   if(decoding.size>=2)break;
+   if(!previews.has(n)&&!decoding.has(n))decodePreview(n);
+ }
+}
 let settle=0,waiting=false,lastTarget=-1;
 function display(){
  if(!dirty)return;
@@ -99,23 +159,33 @@ function display(){
    if(waiting)settle=setTimeout(()=>{waiting=false;dirty=true},110);
  }
  if(!moving&&!waiting)fetchFrame(folder,i);
+ if(moving||waiting||!cache.has(key))prepareSpin(i);
  if(key===stamp)return;
  const full=cache.get(key);
- if(full&&(!moving||!previews.length)){
+ if(full&&(!moving||!previews.size)){
    stamp=key;shown=i;
    const w=full.im.naturalWidth;
    if(castle.width!==w)castle.width=castle.height=w;
    ctx.drawImage(full.im,0,0);
  }else{
    let best,delta=distance(i,shown);
-   for(const frame of previews){
-     const d=distance(i,frame.n);
-     if(d<delta){best=frame;delta=d}
+   for(const [n,im] of previews){
+     const d=distance(i,n);
+     if(d<delta||(d===delta&&stamp==='starter')){best={n,im};delta=d}
    }
-   if(!best)return;
-   shown=best.n;stamp='spin/'+shown;
-   if(castle.width!==300||castle.height!==300)castle.width=castle.height=300;
-   ctx.drawImage(best.im,best.x,best.y,300,300,0,0,300,300);
+   if(!best){
+     if(!starter?.naturalWidth)return;
+     const j=Math.round(i/24)%30;
+     if(distance(i,j*24)>=delta)return;
+     shown=j*24;stamp='starter';
+     if(castle.width!==300)castle.width=castle.height=300;
+     ctx.drawImage(starter,j%6*300,Math.floor(j/6)*300,300,300,0,0,300,300);
+   }else{
+     shown=best.n;stamp='spin/'+shown;
+     if(castle.width!==spinSize)castle.width=castle.height=spinSize;
+     ctx.drawImage(best.im,0,0,spinSize,spinSize);
+     if(packs.size===180||local)starter=null;
+   }
  }
  if(!first.hidden){first.hidden=true;performance.mark('globe-frame')}
 }
