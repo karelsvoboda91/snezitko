@@ -68,32 +68,55 @@ function fetchFrame(folder,i){
  };
  im.src=key;
 }
+// Six interleaved atlases. The first already covers the full orbit.
+const previews=[];
+async function preloadOrbit(){
+ for(const k of [0,3,1,4,2,5]){
+   const sheet=new Image();
+   sheet.src='spin/'+k+'.webp';
+   try{
+     await sheet.decode();
+     const im=window.createImageBitmap ? await createImageBitmap(sheet).catch(()=>sheet) : sheet;
+     for(let j=0;j<30;j++)previews.push({im,n:24*j+4*k,x:j%6*300,y:Math.floor(j/6)*300});
+     dirty=true;
+   }catch{continue}
+ }
+}
+preloadOrbit();
+let settle=0,waiting=false,lastTarget=-1;
 function display(){
  if(!dirty)return;
  dirty=false;
  const i=stepOf(angle);
  let folder=(small||saving)&&zoom<=1.18?'mobile':'frames';
  if(failed.has(path(folder,i)))folder=folder==='mobile'?'frames':'mobile';
- fetchFrame(folder,i);
- if(!saving){
-   const ahead=pointers.size||coast?[dir,2*dir,3*dir,4*dir,-dir]:[1,-1,2,-2];
-   for(const d of ahead)fetchFrame(folder,i+d);
+ const key=path(folder,i);
+ const moving=pointers.size>0||!!coast;
+ if(i!==lastTarget||moving){
+   clearTimeout(settle);
+   waiting=lastTarget!==-1;
+   lastTarget=i;
+   if(waiting)settle=setTimeout(()=>{waiting=false;dirty=true},110);
  }
- let best=cache.get(path(folder,i));
- if(!best){
-    let delta=distance(i,shown);
-    for(const entry of cache.values()){
-       const dist=distance(i,entry.n);
-       if(entry.folder===folder&&dist<delta){best=entry;delta=dist}
-    }
- }
- if(!best)return;
- const key=path(folder,best.n);
+ if(!moving&&!waiting)fetchFrame(folder,i);
  if(key===stamp)return;
- stamp=key;shown=best.n;
- const w=best.im.naturalWidth;
- if(castle.width!==w)castle.width=castle.height=w;
- ctx.drawImage(best.im,0,0);
+ const full=cache.get(key);
+ if(full&&(!moving||!previews.length)){
+   stamp=key;shown=i;
+   const w=full.im.naturalWidth;
+   if(castle.width!==w)castle.width=castle.height=w;
+   ctx.drawImage(full.im,0,0);
+ }else{
+   let best,delta=distance(i,shown);
+   for(const frame of previews){
+     const d=distance(i,frame.n);
+     if(d<delta){best=frame;delta=d}
+   }
+   if(!best)return;
+   shown=best.n;stamp='spin/'+shown;
+   if(castle.width!==300||castle.height!==300)castle.width=castle.height=300;
+   ctx.drawImage(best.im,best.x,best.y,300,300,0,0,300,300);
+ }
  if(!first.hidden){first.hidden=true;performance.mark('globe-frame')}
 }
 function setFall(v){fall=v;snow.hidden=!v;$('flakes').setAttribute('aria-pressed',String(v))}
