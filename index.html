@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#03060c">
+<title>Náměšť nad Oslavou · Vánoční sněžítko</title>
+<link rel="preload" href="mobile/000.webp?v=1920b" as="image">
+<style>
+*{box-sizing:border-box}
+body{background:#020409;color:#fff4db;overflow:hidden;margin:0;font:14px system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#night,main{position:fixed;inset:0;width:100%;height:100%}
+#night{background:radial-gradient(ellipse at 50% 45%,#03050a 0%,#020308 48%,#010205 75%);pointer-events:none}
+main{display:grid;grid-template:100% / 100%;place-items:center;touch-action:none;cursor:grab;overflow:hidden;outline:none}
+main:active{cursor:grabbing}
+#orb{position:relative;width:min(108vw,91vh);width:min(108vw,91dvh);aspect-ratio:1;pointer-events:none;transform-origin:center;}
+#orb:before{content:'';position:absolute;inset:92% 14% 0;background:radial-gradient(ellipse,#000 5%,transparent 70%)}
+#orb>*{position:absolute;inset:0;width:100%;height:100%;mask-image:radial-gradient(ellipse 49.8% 49.8% at 50% 50%,black 88%,transparent 100%)}
+header{position:fixed;top:max(26px,env(safe-area-inset-top));left:3.1vw;pointer-events:none;text-shadow:0 2px 12px #000}
+small{display:flex;align-items:center;gap:10px;font:500 10px system-ui;text-transform:uppercase;letter-spacing:.28em;color:#e5bc7e}
+small:before,small:after{content:'';width:25px;height:1px;background:linear-gradient(90deg,transparent,#e5bc7e)}
+small:after{transform:rotate(180deg)}
+h1{font:normal clamp(23px,2.4vw,36px)/1.1 Georgia,serif;letter-spacing:-.02em;margin:10px 0}
+nav{display:flex;gap:2px;align-items:center;position:fixed;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:4px 7px;border-radius:35px;background:#0b101cee;border:1px solid #e8c99944;box-shadow:0 5px 24px #0007}
+button{color:#f3e7d3;background:none;border:none;cursor:pointer;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button[aria-pressed=true]{color:#ffda90;background:#eebb7320}
+button:disabled{opacity:.36;cursor:default}
+button:focus-visible{outline:2px solid #ffda90}
+@media(hover:hover){button:hover{background:#ffffff1a}}
+svg{stroke:currentColor;fill:none;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;width:21px;height:21px}
+i{width:1px;height:18px;background:#ffffff30;margin:0 4px}
+#hint{position:fixed;bottom:max(34px,env(safe-area-inset-bottom));left:3.1vw;font-size:12px;letter-spacing:.02em;color:#b1b8c5;pointer-events:none;transition:opacity .5s}
+#hint.hide{opacity:0}
+@media(max-aspect-ratio:13/10){
+ header{left:0;width:100%;text-align:center;top:max(5dvh,env(safe-area-inset-top))}
+ small{justify-content:center}h1{font-size:clamp(23px,6.6vw,34px)}
+ #orb{width:min(112vw,76dvh)}
+ #hint{bottom:max(95px,12dvh);left:0;width:100%;text-align:center}
+ nav{bottom:max(4dvh,env(safe-area-inset-bottom))}
+}
+@media(max-height:560px) and (orientation:landscape){
+ header{top:12px;left:12px} h1{font-size:16px} small,#hint{display:none}
+ nav{flex-direction:column;right:max(10px,env(safe-area-inset-right));left:auto;top:50%;bottom:auto;transform:translateY(-50%);padding:4px}
+ i{display:none} button{width:39px;height:39px}
+ #orb{width:98dvh}
+}
+</style>
+</head>
+<body>
+<canvas id="night"></canvas>
+<main id="stage" tabindex="0" aria-label="Sněžítko se zámkem. Šipkami otáčej, plus a minus mění přiblížení.">
+<div id="orb"><img id="first" elementtiming="castle-poster" fetchpriority="high" src="mobile/000.webp?v=1920b" alt="Zasněžený zámek v Náměšti nad Oslavou pod zlatou kometou"><canvas id="castle"></canvas><canvas id="snow"></canvas></div>
+</main>
+<header><small>Vánoční sněžítko</small><h1>Náměšť nad Oslavou</h1></header>
+<div id="hint">Tažením otáčej · Kolečkem přibližuj</div>
+<nav aria-label="Ovládání sněžítka">
+<button id="flakes" aria-label="Sněžení" title="Sněžení" aria-pressed="true"><svg viewBox="0 0 24 24"><g id="arm"><path d="M12 1v22M9 4l3 3 3-3M9 20l3-3 3 3"/></g><use href="#arm" transform="rotate(60 12 12)"/><use href="#arm" transform="rotate(120 12 12)"/></svg></button>
+<i></i>
+<button id="minus" aria-label="Oddálit" title="Oddálit"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+<button id="plus" aria-label="Přiblížit" title="Přiblížit"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+<i></i>
+<button id="full" title="Celá obrazovka" aria-label="Celá obrazovka"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+</nav>
+<script defer src="bank.js?v=1"></script>
+<script defer src="globe.js?v=726"></script>
+</body></html>
+
+
+
