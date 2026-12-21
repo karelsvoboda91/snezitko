@@ -75,7 +75,7 @@ svg{stroke:currentColor;fill:none;stroke-width:1.35;stroke-linecap:round;stroke-
 <nav aria-label="Ovládání sněžítka">
 <button id="flakes" aria-label="Sněžení" title="Zatřást a spustit sněžení" aria-pressed="false"><svg viewBox="0 0 24 24"><g id="arm"><path d="M12 1v22M9 4l3 3 3-3M9 20l3-3 3 3"/></g><use href="#arm" transform="rotate(60 12 12)"/><use href="#arm" transform="rotate(120 12 12)"/></svg></button>
 </nav>
-<audio id="carol" src="piano-soft.mp3" preload="auto" loop></audio>
+<audio id="carol" src="piano-soft-half.mp3" preload="auto" loop></audio>
 <button id="music" type="button" aria-label="Zvuk sněžítka" title="Zapnout zvuk" aria-pressed="false">
  <svg viewBox="0 0 24 24" aria-hidden="true">
   <g class="note"><path d="M7.5 17.5V6L20 3.5V15M7.5 9.5L20 7"/>
@@ -89,9 +89,11 @@ const windPCM={};
 (()=>{
  const song=document.getElementById('carol'),button=document.getElementById('music');
  const rustle=new Audio('uplet.mp3');
- // Piano gain (0.121875) is baked into the recording for mobile playback.
- let autoStart=true,ctx,gain,wind;
+ song.volume=.9;
+ let enabled=true,focused=document.hasFocus(),away=false,ctx,gain,wind;
+ const foreground=()=>focused&&!away&&!document.hidden;
  function prepareWind(){
+   if(!enabled||!foreground()||song.paused)return;
    const AC=window.AudioContext||window.webkitAudioContext;
    if(!AC)return;
    if(!ctx){
@@ -123,38 +125,58 @@ const windPCM={};
    if(ctx.state!=='running')ctx.resume().catch(()=>{});
  }
  function sync(){
-   const on=!song.paused;
+   const on=enabled&&foreground()&&!song.paused;
+   if(!on&&!song.paused)song.pause();
    button.setAttribute('aria-pressed',String(on));
    button.title=on?'Vypnout zvuk':'Zapnout zvuk';
-   if(wind)gain.gain.setTargetAtTime(on ? .18 : 0,ctx.currentTime,on ? .12 : .018);
+   if(gain){
+     gain.gain.cancelScheduledValues(ctx.currentTime);
+     if(on)gain.gain.setTargetAtTime(.9,ctx.currentTime,.12);
+     else gain.gain.setValueAtTime(0,ctx.currentTime);
+   }
    if(!on)rustle.pause();
  }
  song.addEventListener('play',sync);
  song.addEventListener('pause',sync);
  async function start(){
+   if(!enabled||!foreground()||!song.paused)return;
    try{
      await song.play();
-     autoStart=false;
+     if(!enabled||!foreground()){sync();return}
      prepareWind();
    }catch(error){
      sync();
      if(error.name!=='AbortError'&&error.name!=='NotAllowedError')button.title='Zvuk se nepodařilo spustit. Zkus to znovu.';
    }
  }
+ function updatePlayback(){
+   if(!foreground()||!enabled){
+     song.pause();
+     rustle.pause();
+     sync();
+     if(ctx)ctx.suspend().catch(()=>{});
+   }else if(song.paused)start();
+   else prepareWind();
+ }
+ document.addEventListener('visibilitychange',updatePlayback);
+ window.addEventListener('blur',()=>{focused=false;updatePlayback()});
+ window.addEventListener('focus',()=>{focused=true;updatePlayback()});
+ window.addEventListener('pagehide',()=>{away=true;updatePlayback()});
+ window.addEventListener('pageshow',()=>{away=false;focused=document.hasFocus();updatePlayback()});
  button.onclick=()=>{
-   autoStart=false;
-   if(song.paused){prepareWind();start()}else song.pause();
+   enabled=song.paused;
+   updatePlayback();
  };
  for(const type of ['pointerdown','pointerup','keydown','click']){
    document.addEventListener(type,e=>{
-     if(button.contains(e.target))return;
-     if(autoStart&&song.paused)start();
+     if(button.contains(e.target)||!enabled||!foreground())return;
+     if(song.paused)start();
      if(!song.paused)prepareWind();
    },true);
  }
  // The snow button has not yet toggled its state during capture.
  document.getElementById('flakes').addEventListener('click',e=>{
-   if(song.paused||e.currentTarget.getAttribute('aria-pressed')==='true')return;
+   if(!enabled||!foreground()||song.paused||e.currentTarget.getAttribute('aria-pressed')==='true')return;
    rustle.currentTime=0;
    rustle.play().catch(()=>{});
  },true);
